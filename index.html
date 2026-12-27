@@ -4,6 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Eiland</title>
+<meta name="description" content="Eine Vulkaninsel mit Korallenriff und knapp 20.000 Fischen, live im Browser berechnet: umkreisen, Land formen, abtauchen.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%2304141d'/%3E%3Ccircle cx='23.5' cy='9' r='3.6' fill='%23ff3f95'/%3E%3Cpath d='M3 22 12 8.5l2.6 1.7L17 8.6 27 22z' fill='%23fff'/%3E%3Cpath d='M3 26q3.2-2.6 6.5 0t6.5 0 6.5 0 6.5 0' fill='none' stroke='%2337c3d6' stroke-width='2.6' stroke-linecap='round'/%3E%3C/svg%3E">
 <meta name="claude:search" content="Eine Vulkaninsel entsteht live im Browser: Sie steigt aus dem Meer, Regen schneidet Täler hinein, Wald und Riff wachsen. Danach lässt sie sich in 3D umkreisen, die Tageszeit verschieben, Land mit der Maus formen, ein Wort als Archipel aus dem Meer heben und am Korallenriff zwischen tausenden Fischen tauchen. WebGPU-Demo, Fischschwarm-Simulation mit Haien, Mantas und Schildkröten, prozedurale Welt, Erosionssimulation, interaktive 3D-Landschaft mit Ozean, Wolken und Sternenhimmel.">
 <meta name="theme-color" content="#04141d">
 <style>
@@ -142,7 +144,7 @@ input[type=text] { flex: 1; font: 500 17px var(--sans); color: #04222f; backgrou
 
 <aside id="tech" hidden aria-label="So funktioniert es">
   <button id="t-close" type="button" class="ic" aria-label="Schließen"><svg viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18"/></svg></button>
-  <h2>Alles aus 330 KB Text</h2>
+  <h2>Alles aus 331 KB Text</h2>
   <p>Hier ist kein Modell, kein Bild und keine Bibliothek geladen. Über Wasser ist die Szene ein einziges Dreieck, das den Bildschirm füllt; die Farbe jedes Bildpunkts rechnet deine Grafikkarte in jedem Bild neu aus.</p>
   <p>Unter Wasser kommen Fische und Korallen dazu. Ihre Formen entstehen beim Start aus Formeln. Einen Schwarm steuert niemand: Jeder Fisch sieht nur seine Nachbarn, hält Abstand, schwimmt in ihre Richtung und flieht vor Haien und vor dir.</p>
   <dl id="stats"></dl>
@@ -2998,7 +3000,7 @@ function launch() {
 async function arrive() {
   const b = app.birth; app.birth = null; $('skip').hidden = true; app.lava = 0; app.steam = 0; await readField(sim, true); survey(true);
   title(app.title); document.body.classList.remove('birth'); app.todGoal = null; app.idle = 0; setTimeout(prepareDive, b.reef ? 0 : 1200); if (b.reef) return setTimeout(plunge, 60);
-  setTimeout(() => { if (!app.birth && $('word').hidden && $('brush').hidden) hint(matchMedia('(pointer: coarse)').matches ? 'Wischen dreht, zwei Finger zoomen. Am Riff warten die Fische: Abtauchen.' : 'Ziehen dreht, Scrollen zoomt. Am Riff warten die Fische: Abtauchen.', 9000); }, 900);
+  setTimeout(() => { if (!app.birth && dive.stage === 'aus' && $('word').hidden && $('brush').hidden) hint(matchMedia('(pointer: coarse)').matches ? 'Wischen dreht, zwei Finger zoomen. Am Riff warten die Fische: Abtauchen.' : 'Ziehen dreht, Scrollen zoomt. Am Riff warten die Fische: Abtauchen.', 9000); }, 900);
 }
 function survey(fresh) {
   const old = fresh ? [] : app.places.slice(), f = findPlaces(app.seed, app.word, old.map(p => p.name.replace(/^Kap |-Bucht$/g, '').toLowerCase())); if (fresh) app.title = f.title;
@@ -3166,10 +3168,17 @@ async function arriveBelow(x, z) {                   // Riff aufbauen und Startb
   const { deep, al } = heading(x, z);
   // Entlang des Hangs bis in gut 13 m Tiefe rücken
   if (heightAt(x, z) > -60) for (let i = 0; i < 40; i++) { const y = around(Q, p[0], p[1], 5); if (y > -9.5) p = [p[0] + deep[0] * 1.6, p[1] + deep[1] * 1.6]; else if (y < -12.5) p = [p[0] - deep[0] * 1.6, p[1] - deep[1] * 1.6]; else break; }
-  Q.site = p; Q.anchor = [p[0], 0, p[1]]; if (Math.hypot(p[0] - Q.centre[0], p[1] - Q.centre[1]) > 20) await Q.ground(...p); dive.heads = coralHeads(Q); settle(Q, true);
-  const at = (a, d) => [p[0] + al[0] * a + deep[0] * d, p[1] + al[1] * a + deep[1] * d], c = at(-8.6, 1.2), f = Q.floor(...c); dive.t = 0; dive.pos = [c[0], clamp(f + 4.2, f + 1.5, -3.4), c[1]];
-  const look = at(9, 8); dive.yaw = dive.gy = Math.atan2(look[0] - c[0], look[1] - c[1]); dive.pitch = dive.gp = 0.05; shoals(Q, 0.016); Q.release(); return true;
+  Q.site = p; Q.anchor = [p[0], 0, p[1]]; if (Math.hypot(p[0] - Q.centre[0], p[1] - Q.centre[1]) > 20) await Q.ground(...p); dive.heads = coralHeads(Q); dive.t = 0; for (const s of Q.schools) s.c = [0, -400, 0]; settle(Q, true); shoals(Q, 0.016);
+  // Startplatz: am liebsten der gewohnte, sonst der nächste mit freier Sicht auf den großen Schwarm
+  const at = (a, d) => [p[0] + al[0] * a + deep[0] * d, p[1] + al[1] * a + deep[1] * d], look = at(9, 8), F = Q.schools[0].c; let best = null;
+  for (const a of [-8.6, -7, -10.5]) for (const d of [1.2, 3.5, 6, -1]) for (const up of [0, 1.5, 3]) {
+    const c = at(a, d), y = Math.min(Q.floor(...c) + 4.2 + up, -3.4), g = Math.atan2(F[0] - c[0], F[2] - c[1]), yaw = g + clamp(swing(Math.atan2(look[0] - c[0], look[1] - c[1]), g), -0.11, 0.11);
+    const v = Math.min(sight([c[0], y, c[1]], F), sight([c[0] - Math.sin(yaw) * 3.2, y, c[1] - Math.cos(yaw) * 3.2], F), 1.5) - Math.abs(d - 1.2) * 0.05 - Math.abs(a + 8.6) * 0.06 - up * 0.1; if (!best || v > best.v + 1e-6) best = { v, yaw, pos: [c[0], y, c[1]] };
+  }
+  dive.pos = best.pos; dive.yaw = dive.gy = best.yaw; dive.pitch = dive.gp = 0.05; Q.release(); return true;
 }
+const swing = (a, b) => ((a - b) % (2 * Math.PI) + 3 * Math.PI) % (2 * Math.PI) - Math.PI;
+function sight(a, b) { let m = 9; for (let i = 1; i < 17; i++) { const u = i / 18; m = Math.min(m, mix(a[1], b[1], u) - dive.Q.floor(mix(a[0], b[0], u), mix(a[2], b[2], u))); } return m; }       // kleinster Abstand der Sichtlinie zum Grund
 const around = (Q, x, z, r) => { let s = 0; for (let i = 0; i < 8; i++) s += Q.floor(x + Math.cos(i * 0.785) * r, z + Math.sin(i * 0.785) * r); return s / 8; };
 // Kuppen im Riff: Treffpunkte für Fahnenbarsche und Co.
 function coralHeads(Q) {
@@ -3270,7 +3279,8 @@ function eyeBelow(dt) {
   if (auto > 0) {                                       // Autopilot: von Schwarm zu Schwarm
     if (dive.idle > 90) dive.idle += dt; const order = [0, 2, 3, 0, 1, 4], F = Q.schools[order[Math.floor(dive.t / 21) % 6]].c, d = V3.sub(F, dive.pos), l = Math.max(Math.hypot(d[0], d[2]), 0.1), dy = ((Math.atan2(d[0], d[2]) - dive.gy) % (2 * Math.PI) + 3 * Math.PI) % (2 * Math.PI) - Math.PI;
     dive.turn = mix(dive.turn || 0, clamp(dy * 0.8, -0.42, 0.42), 1 - Math.exp(-dt * 1.1)); dive.gy += dive.turn * auto * dt; if (!dive.drop) dive.gp = mix(dive.gp, clamp(Math.atan2(d[1] + 0.2, l) * 0.6 + 0.04, -0.28, 0.36), (1 - Math.exp(-dt * 0.5)) * auto);
-    const n = [d[0] / l, d[2] / l], ring = clamp((l - 7.6) * 0.35, -0.8, 1), side = 0.75 * smooth(13, 7, l), y = clamp(F[1] - 0.6, Q.floor(dive.pos[0], dive.pos[2]) + 2.0, -2.4); swim.v = V3.add(swim.v, V3.mul([n[0] * ring + n[1] * side, clamp((y - dive.pos[1]) * 0.25, -0.35, 0.35), n[1] * ring - n[0] * side], dt * 1.05 * auto));
+    const n = [d[0] / l, d[2] / l], ring = clamp((l - 7.6) * 0.35, -0.8, 1), side = 0.75 * smooth(13, 7, l), over = Math.max(...[1, 2, 3, 4, 5, 6, 7, 8, 9].map(i => (Q.floor(dive.pos[0] + d[0] * i / 12, dive.pos[2] + d[2] * i / 12) + 1.2 - F[1] * i / 12) / (1 - i / 12))), y = clamp(Math.max(F[1] - 0.6, over), Q.floor(dive.pos[0], dive.pos[2]) + 2.0, -2.4);       // over: so hoch, dass kein Riff den Schwarm verdeckt
+    swim.v = V3.add(swim.v, V3.mul([n[0] * ring + n[1] * side, clamp((y - dive.pos[1]) * 0.25, -0.35, over > dive.pos[1] ? 0.9 : 0.35), n[1] * ring - n[0] * side], dt * 1.05 * auto));
   }
   if (dive.drop) { const o = dive.drop; o.t += dt; const e = 1 - (1 - Math.min(o.t / 4.2, 1)) ** 2.6; dive.pos[1] = mix(-0.35, o.y, e); dive.gp = mix(-0.42, o.pitch, ease(Math.min(o.t / 3.8, 1))); if (o.t > 4.2) dive.drop = null; }
   if (dive.stage === 'auf') { const o = dive.rise; o.t = Math.min(o.t + dt / o.T, 1); dive.gp = mix(dive.gp, 0.62, 1 - Math.exp(-dt * 2.6)); dive.pos[1] = mix(o.y, -0.3, o.t * o.t * (1.7 - 0.7 * o.t)); if (o.t >= 1) dive.out = true; }
